@@ -232,6 +232,23 @@
     if (sortParts(set)) saveSet(set);
     let n = 0;
     const songHtml = (it, idx) => {
+      if (it.space) return `<div class="sp-song sp-space">
+        <div class="sp-song-top">
+          <div class="sp-num">~</div>
+          <div style="flex:1;min-width:0"><div class="sp-song-title">Space</div></div>
+          <div class="sp-move">
+            <button class="sp-btn icon sm" data-act="mv" data-i="${idx}" data-d="-1" aria-label="Move up">↑</button>
+            <button class="sp-btn icon sm" data-act="mv" data-i="${idx}" data-d="1" aria-label="Move down">↓</button>
+            <button class="sp-btn icon sm danger" data-act="rm" data-i="${idx}" aria-label="Remove">✕</button>
+          </div>
+        </div>
+        <div class="sp-song-ctl">
+          <input class="sp-in grow" data-in="item" data-i="${idx}" data-sid="${esc(it.songId)}" data-k="msg" value="${esc(it.msg)}" placeholder="Note (e.g. keys pad in A)">
+          <select class="sp-sel" style="width:auto" data-in="item" data-i="${idx}" data-sid="${esc(it.songId)}" data-k="section" aria-label="Part of the set">
+            ${PARTS.filter(p => p[0] !== 'main' || it.section === 'main').map(p => `<option value="${p[0]}" ${(it.section || 'main') === p[0] ? 'selected' : ''}>${p[1]}</option>`).join('')}
+          </select>
+        </div>
+      </div>`;
       const song = data().songs[it.songId] || {};
       const warns = SP.songWarnings(it, set, c, all);
       const num = it.section === 'response' ? 'R' : ++n;
@@ -249,13 +266,13 @@
           </div>
         </div>
         <div class="sp-song-ctl">
-          <input class="sp-in sm" data-in="item" data-i="${idx}" data-k="key" value="${esc(it.key)}" placeholder="${esc(song.key || 'Key')}" aria-label="Key this week">
-          <input class="sp-in grow" data-in="item" data-i="${idx}" data-k="msg" value="${esc(it.msg)}" placeholder="Note (e.g. Bridge only)">
-          <select class="sp-sel" style="width:auto" data-in="item" data-i="${idx}" data-k="section" aria-label="Part of the set">
+          <input class="sp-in sm" data-in="item" data-i="${idx}" data-sid="${esc(it.songId)}" data-k="key" value="${esc(it.key)}" placeholder="${esc(song.key || 'Key')}" aria-label="Key this week">
+          <input class="sp-in grow" data-in="item" data-i="${idx}" data-sid="${esc(it.songId)}" data-k="msg" value="${esc(it.msg)}" placeholder="Note (e.g. Bridge only)">
+          <select class="sp-sel" style="width:auto" data-in="item" data-i="${idx}" data-sid="${esc(it.songId)}" data-k="section" aria-label="Part of the set">
             ${PARTS.filter(p => p[0] !== 'main' || it.section === 'main' || !it.section).map(p => `<option value="${p[0]}" ${(it.section || 'main') === p[0] ? 'selected' : ''}>${p[1]}</option>`).join('')}
           </select>
-          <label class="sp-small sp-row" style="gap:4px"><input type="checkbox" class="sp-cb" data-in="item" data-i="${idx}" data-k="isNew" ${it.isNew ? 'checked' : ''}>NEW</label>
-          <label class="sp-small sp-row" style="gap:4px"><input type="checkbox" class="sp-cb" data-in="item" data-i="${idx}" data-k="maybe" ${it.maybe ? 'checked' : ''}>Maybe</label>
+          <label class="sp-small sp-row" style="gap:4px"><input type="checkbox" class="sp-cb" data-in="item" data-i="${idx}" data-sid="${esc(it.songId)}" data-k="isNew" ${it.isNew ? 'checked' : ''}>NEW</label>
+          <label class="sp-small sp-row" style="gap:4px"><input type="checkbox" class="sp-cb" data-in="item" data-i="${idx}" data-sid="${esc(it.songId)}" data-k="maybe" ${it.maybe ? 'checked' : ''}>Maybe</label>
         </div>
         ${warns.length ? `<div class="chips">${warns.map(w => chip(w.level, w.msg)).join('')}</div>` : ''}
       </div>`;
@@ -293,8 +310,10 @@
 
         <div class="sp-card" style="margin-bottom:14px">
           <h3>Songs <span class="sp-row">
+            <button class="sp-btn sm" data-act="addspace">Add space</button>
             <button class="sp-btn sm" data-act="dupe">Duplicate last week</button></span></h3>
           ${songsHtml || '<p class="sp-muted" style="margin-bottom:10px">No songs yet. Search the library below, or duplicate last week.</p>'}
+          ${shapeHtml(set)}
           <div class="sp-search" style="margin-top:10px">
             <input class="sp-in" id="sp-songq" data-in="songq" placeholder="Add a song: search title, author or CCLI" autocomplete="off">
             <div class="sp-results" id="sp-results" hidden></div>
@@ -332,6 +351,18 @@
     </div>`;
   }
 
+  /* ── set shape: describes the set, never tells anyone what to do ── */
+  function shapeHtml(set) {
+    const items = set.items || [];
+    if (!items.length) return '';
+    const sh = SP.setShape(set, ctx());
+    const lines = [];
+    lines.push(`${sh.songs} song${sh.songs === 1 ? '' : 's'} before the talk, about ${sh.mins} mins${sh.spaces ? ' including space' : ''}. Usually up to about 30 mins.`);
+    if (sh.resp) lines.push(`${sh.resp} after the talk.`);
+    sh.notes.forEach(x => lines.push(x));
+    return `<div class="sp-shape">${lines.map(l => `<div>${esc(l)}</div>`).join('')}</div>`;
+  }
+
   function refreshOutputs() {
     const set = curSet(); const el = $('#sp-out'); if (!el || !set) return;
     const m = SP.buildMessages(set, ctx());
@@ -348,6 +379,7 @@
   function validateSetForMessage(set) {
     const out = [];
     (set.items || []).forEach(i => {
+      if (i.space) return;
       const s = data().songs[i.songId];
       if (!s) out.push('"' + (i.title || '?') + '" is not in the song library');
       else if (s.ccli === SP.LICENCE) out.push(s.title + ': 1132828 is our church licence, not a song number');
@@ -987,6 +1019,11 @@
       if (confirm('Delete this song from the library?')) { store.del('songs', id); closeModal(); render(); }
     },
     modalclose: closeModal,
+    addspace: () => {
+      const set = curSet();
+      set.items.push({ songId: 'space-' + SP.uid(), title: 'Space', space: true, key: '', msg: '', notes: '', section: nextPart(set) });
+      saveSet(set); render();
+    },
     dupe: () => {
       const set = curSet(), p = prevSet(set);
       if (!p) { toast('No earlier set to copy'); return; }
@@ -1141,7 +1178,7 @@
         if (el.type === 'checkbox') render(); else refreshOutputs();
         break;
       case 'item': {
-        const it = set.items[+el.dataset.i]; it[k] = val; saveSet(set);
+        const it = (el.dataset.sid && set.items.find(x => x.songId === el.dataset.sid)) || set.items[+el.dataset.i]; if (!it) break; it[k] = val; saveSet(set);
         if (k === 'section' || el.type === 'checkbox') render(); else refreshOutputs();
         break;
       }

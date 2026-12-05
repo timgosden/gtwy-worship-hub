@@ -166,3 +166,7 @@ input[type=checkbox].sp-cb { width: 20px; height: 20px; accent-color: var(--gold
   .sp-kv { grid-template-columns: 96px 1fr; }
   .hide-sm { display: none; }
 }
+
+.sp-space { border-style: dashed; background: transparent; }
+.sp-shape { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--bg-card2); font-size: 13px; color: var(--muted); line-height: 1.6; }
+.sp-shape div:first-child { color: var(--text, inherit); }
