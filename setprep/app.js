@@ -447,7 +447,12 @@
     SP.slots(settings(), t, D.add(t, 56)).forEach(sl => { if (!data().sets[sl.id]) rows.push({ id: sl.id, date: sl.date, svcId: sl.svcId, set: null }); });
     let list = rows.filter(r => (!f.leader || (r.set && r.set.leader === f.leader)) && (!f.svc || r.svcId === f.svc) &&
       (f.range === 'all' || (f.range === 'upcoming' ? r.date >= t : r.date < t)));
-    list.sort((a, b) => a.date < b.date ? 1 : -1);
+    // Nearest first: upcoming soonest to furthest, then past most recent to oldest
+    list.sort((a, b) => {
+      const ap = a.date < t, bp = b.date < t;
+      if (ap !== bp) return ap ? 1 : -1;
+      return ap ? (a.date < b.date ? 1 : -1) : (a.date < b.date ? -1 : 1);
+    });
     let html = `<div class="sp-card" style="margin-bottom:6px"><div class="sp-row">
       <select class="sp-sel grow" data-in="filter" data-k="leader"><option value="">All leaders</option>${lead.map(l => `<option ${f.leader === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
       <select class="sp-sel grow" data-in="filter" data-k="svc"><option value="">All services</option>${svcs.map(s => `<option value="${s.id}" ${f.svc === s.id ? 'selected' : ''}>${esc(s.name)}${s.date ? ' (' + D.short(s.date) + ')' : ''}</option>`).join('')}</select>
@@ -455,7 +460,9 @@
     </div></div>`;
     let month = '';
     const thisSun = D.sundayOnOrAfter(t);
+    let pastHead = false;
     list.forEach(r => {
+      if (r.date < t && !pastHead && f.range === 'all') { html += `<div class="sp-month">Past</div>`; pastHead = true; month = ''; }
       const m = D.monthName(r.date);
       if (m !== month) { html += `<div class="sp-month">${esc(m)}</div>`; month = m; }
       const s = r.set, st = setStatus(s);
@@ -536,26 +543,29 @@
     S.editSong = { origId: id || null };
     const ro = s.rotation && !s.rotation.archived ? s.rotation : null;
     const st = id ? SP.songStats(id, setsList()) : null;
-    modal(`<h3>${id ? 'Edit song' : 'Add song'}</h3>
-      <div class="sp-fields">
+    const main = `
         <div class="sp-field" style="grid-column:1/-1"><label>Title</label><input class="sp-in" id="m-title" value="${esc(s.title)}"></div>
+        <div class="sp-field"><label>CCLI number</label><input class="sp-in" id="m-ccli" inputmode="numeric" value="${esc(s.ccli)}" placeholder="blank if none"></div>
+        <div class="sp-field"><label>Key</label><input class="sp-in" id="m-key" value="${esc(s.key)}"></div>
+        <div class="sp-field"><label>BPM</label><input class="sp-in" id="m-bpm" inputmode="numeric" value="${esc(s.bpm)}"></div>`;
+    const more = `<div class="sp-fields">
         <div class="sp-field" style="grid-column:1/-1"><label>Songwriters</label><input class="sp-in" id="m-authors" value="${esc(s.authors)}"></div>
-        <div class="sp-field"><label>CCLI song number</label><input class="sp-in" id="m-ccli" inputmode="numeric" value="${esc(s.ccli)}" placeholder="blank if not on SongSelect"></div>
-        <div class="sp-field"><label>Usual key</label><input class="sp-in" id="m-key" value="${esc(s.key)}"></div>
-        <div class="sp-field"><label>BPM</label><input class="sp-in" id="m-bpm" inputmode="numeric" value="${esc(s.bpm)}"></div>
         <div class="sp-field"><label>Time signature</label><input class="sp-in" id="m-time" value="${esc(s.time)}" placeholder="4/4"></div>
         <div class="sp-field" style="grid-column:1/-1"><label>Presenter note (shown in the message)</label><input class="sp-in" id="m-pres" value="${esc(s.presenterNote)}" placeholder="e.g. Phil added to Presenter"></div>
         <div class="sp-field" style="grid-column:1/-1"><label>Notes</label><textarea class="sp-ta" id="m-notes">${esc(s.notes)}</textarea></div>
-      </div>
-      <div id="m-issues" class="chips"></div>
-      <h4 style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);margin:16px 0 8px">New song rotation</h4>
-      <label class="sp-row sp-small"><input type="checkbox" class="sp-cb" id="m-new" ${ro ? 'checked' : ''}> This is a new song</label>
-      <div class="sp-fields" style="margin-top:8px">
+      </div>`;
+    const rot = `<div class="sp-fields" style="margin-top:8px">
         <div class="sp-field"><label>Start (Sunday)</label><input class="sp-in" type="date" id="m-start" value="${esc(ro ? ro.start : D.sundayOnOrAfter(today()))}"></div>
         <div class="sp-field"><label>Weeks on</label><input class="sp-in" type="number" min="1" id="m-on" value="${ro ? ro.on : 3}"></div>
         <div class="sp-field"><label>Weeks off</label><input class="sp-in" type="number" min="0" id="m-off" value="${ro ? ro.off : 1}"></div>
         <div class="sp-field"><label>Cycles</label><input class="sp-in" type="number" min="1" id="m-cycles" value="${ro ? ro.cycles : 2}"></div>
-      </div>
+      </div>`;
+    const newCb = `<label class="sp-row sp-small" style="margin-top:10px"><input type="checkbox" class="sp-cb" id="m-new" ${ro ? 'checked' : ''}> This is a new song</label>`;
+    modal(id ? `<h3>Edit song</h3>
+      <div class="sp-fields">${main}</div>${more}
+      <div id="m-issues" class="chips"></div>
+      <h4 style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);margin:16px 0 8px">New song rotation</h4>
+      ${newCb}${rot}
       ${s.chordpro ? `<h4 style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);margin:16px 0 8px">Custom chart (public domain)</h4>
         <textarea class="sp-ta mono" id="m-cp" style="min-height:160px">${esc(s.chordpro)}</textarea>
         <button class="sp-btn sm" data-act="copy" data-src="m-cp" style="margin-top:6px">Copy ChordPro</button>` : ''}
@@ -564,7 +574,21 @@
       <div class="sp-modal-foot">
         ${id ? '<button class="sp-btn danger ghost" data-act="delsong" style="margin-right:auto">Delete</button>' : ''}
         <button class="sp-btn" data-act="modalclose">Cancel</button>
-        <button class="sp-btn gold" data-act="savesong">Save song</button></div>`);
+        <button class="sp-btn gold" data-act="savesong">Save song</button></div>` : `<h3>Add song</h3>
+      <div class="sp-fields">${main}</div>
+      <div id="m-issues" class="chips"></div>
+      ${newCb}
+      <details style="margin-top:10px"><summary class="sp-small" style="cursor:pointer">More details (optional)</summary>${more}${rot}</details>
+      <div class="sp-modal-foot">
+        <button class="sp-btn" data-act="modalclose">Cancel</button>
+        <button class="sp-btn gold" data-act="savesong">Add song</button></div>`);
+    if (!id) {
+      const first = s.title ? document.getElementById('m-ccli') : document.getElementById('m-title');
+      if (first) first.focus();
+      ['m-title', 'm-ccli', 'm-key', 'm-bpm'].forEach(k => document.getElementById(k).addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); saveSongFromModal(); }
+      }));
+    }
     const chk = () => {
       const t = $('#m-title').value, c = $('#m-ccli').value.trim();
       const others = Object.assign({}, data().songs); if (id) delete others[id];
