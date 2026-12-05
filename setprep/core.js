@@ -332,6 +332,7 @@
     return m[1].charAt(0).toUpperCase() + m[1].slice(1) + (m[2] ? ' Minor' : ' Major');
   }
   function songLine(item, song, tpl, n) {
+    if (item.space) return 'Space' + (item.msg ? ' - ' + item.msg : '');
     var title = (song && song.title) || item.title || '?';
     var key = item.key || (song && song.key) || '';
     var ccli = (song && song.ccli) || item.ccli || '';
@@ -362,8 +363,8 @@
     var main = [], resp = [];
     (set.items || []).forEach(function (i) { (i.section === 'response' ? resp : main).push(i); });
     var n = 0;
-    var songsTxt = main.map(function (i) { return songLine(i, songs[i.songId], tpl, ++n); }).join('\n');
-    var respLines = resp.map(function (i) { return songLine(i, songs[i.songId], tpl, ++n); });
+    var songsTxt = main.map(function (i) { return songLine(i, songs[i.songId], tpl, i.space ? n : ++n); }).join('\n');
+    var respLines = resp.map(function (i) { return songLine(i, songs[i.songId], tpl, i.space ? n : ++n); });
     var response = '';
     if (respLines.length) response = '\nResponse:\n' + respLines.join('\n');
     else if (set.responseTBC) response = '\nResponse TBC';
@@ -372,6 +373,7 @@
     // Production / sound and media block (same message, per Tim)
     var prod = [];
     var needPresenter = (set.items || []).filter(function (i) {
+      if (i.space) return false;
       var s = songs[i.songId];
       return !s || (!s.ccli && !s.presenterNote) || (s && s.notInPresenter);
     }).map(function (i) { var s = songs[i.songId]; return (s && s.title) || i.title; });
@@ -485,6 +487,7 @@
   /* ── WARNINGS WHILE BUILDING ── */
   SP.songWarnings = function (item, set, data, allSets) {
     var w = [];
+    if (item.space) return w;
     var song = data.songs[item.songId];
     if (!song) { w.push({ level: 'warn', msg: 'Not in the library' }); return w; }
     var others = allSets.filter(function (s) { return s.id !== set.id; });
@@ -502,6 +505,51 @@
     var others2 = data.songsList.filter(function (s) { return s.id !== song.id && SP.norm(s.title) === SP.norm(song.title); });
     if (others2.length) w.push({ level: 'info', msg: 'Same title as CCLI ' + others2.map(function (s) { return s.ccli || '(custom)'; }).join(', ') + ' - this one is ' + (song.ccli || 'custom') });
     return w;
+  };
+
+  /* Set shape: plain facts about length, flow and new songs. Never instructions. */
+  var FIFTHS = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#', 'G#', 'D#', 'A#', 'F'];
+  var FLAT = { Db: 'C#', Eb: 'D#', Gb: 'F#', Ab: 'G#', Bb: 'A#', Cb: 'B', Fb: 'E' };
+  function keyPos(k) { // position on the circle of fifths, minor keys moved to their relative major
+    var m = /^([A-G][#b]?)\s*(m|min|minor)?\b/i.exec((k || '').trim());
+    if (!m) return null;
+    var root = m[1].charAt(0).toUpperCase() + m[1].slice(1);
+    root = FLAT[root] || root;
+    var i = FIFTHS.indexOf(root); if (i < 0) return null;
+    return m[2] ? (i + 3) % 12 : i;
+  }
+  SP.setShape = function (set, data) {
+    var items = set.items || [];
+    var main = items.filter(function (i) { return i.section !== 'response'; });
+    var songsOnly = main.filter(function (i) { return !i.space; });
+    var spaces = main.filter(function (i) { return i.space; }).length;
+    var mins = 0;
+    main.forEach(function (i) {
+      var s = data.songs[i.songId] || {};
+      mins += i.space ? 3 : (+s.mins || 5);
+    });
+    var notes = [];
+    var news = songsOnly.filter(function (i) { return i.isNew; }).length;
+    if (news > 1) notes.push(news + ' new songs this week.');
+    for (var x = 1; x < songsOnly.length; x++) {
+      var a = songsOnly[x - 1], b = songsOnly[x];
+      var sa = data.songs[a.songId] || {}, sb = data.songs[b.songId] || {};
+      var ba = +sa.bpm, bb = +sb.bpm;
+      if (ba && bb && Math.abs(ba - bb) >= 30) notes.push('Tempo ' + ba + ' to ' + bb + ' BPM between ' + sa.title + ' and ' + sb.title + '.');
+      var ka = a.key || sa.key, kb = b.key || sb.key;
+      var pa = keyPos(ka), pb = keyPos(kb);
+      if (pa !== null && pb !== null) {
+        var d = Math.abs(pa - pb); d = Math.min(d, 12 - d);
+        if (d >= 3) notes.push('Key move ' + ka + ' to ' + kb + ' between ' + sa.title + ' and ' + sb.title + '.');
+      }
+      if (x >= 2) {
+        var c0 = songsOnly[x - 2], s0 = data.songs[c0.songId] || {};
+        var k0 = c0.key || s0.key;
+        if (k0 && ka && kb && k0 === ka && ka === kb) notes.push('Three songs in a row in ' + kb + '.');
+      }
+    }
+    var resp = items.filter(function (i) { return i.section === 'response' && !i.space; }).length;
+    return { songs: songsOnly.length, spaces: spaces, mins: mins, resp: resp ? resp + ' song' + (resp > 1 ? 's' : '') : '', notes: notes };
   };
 
   // New songs due (or ended) for a given set date
