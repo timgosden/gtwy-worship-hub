@@ -325,6 +325,12 @@
     return out.join('\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   };
 
+  // "A" -> "A Major", "F#m" -> "F# Minor"; anything wordier is left as typed
+  function keyName(k) {
+    var m = /^([A-G][#b]?)(m|min|minor)?$/i.exec(k.trim());
+    if (!m) return k;
+    return m[1].charAt(0).toUpperCase() + m[1].slice(1) + (m[2] ? ' Minor' : ' Major');
+  }
   function songLine(item, song, tpl, n) {
     var title = (song && song.title) || item.title || '?';
     var key = item.key || (song && song.key) || '';
@@ -332,9 +338,10 @@
     var s;
     if (tpl.songLine === 'title-ccli') s = title + (ccli ? ' - ' + ccli : '') + (key ? ' (' + key + ')' : '');
     else if (tpl.songLine === 'title-paren-ccli') s = title + (key ? ' - ' + key : '') + (ccli ? ' (' + ccli + ')' : '');
-    else s = title + (key ? ' - ' + key : '') + (ccli ? ' - ' + ccli : '');
+    else s = title + (ccli ? ' - ' + ccli : '') + (song && song.bpm ? ' - ' + song.bpm + 'BPM' : '') + (key ? ' - ' + keyName(key) : '');
     if (item.isNew) s += ' - NEW';
     if (item.msg) s += ' - ' + item.msg;
+    if (item.notes) s += ' - ' + item.notes;
     if (song && song.presenterNote) s += ' (' + song.presenterNote + ')';
     if (item.maybe) s = 'Maybe: ' + s;
     if (tpl.numbered) s = n + '. ' + s;
