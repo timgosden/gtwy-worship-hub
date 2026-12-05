@@ -259,9 +259,6 @@
               <input class="sp-in" list="sp-leaders" data-in="set" data-k="leader" value="${esc(set.leader)}" placeholder="Name">
               <datalist id="sp-leaders">${lead.map(l => `<option value="${esc(l)}">`).join('')}</datalist></div>
             <div class="sp-field"><label>Theme (optional)</label><input class="sp-in" data-in="set" data-k="theme" value="${esc(set.theme)}" placeholder="e.g. Advent 2 - Peace"></div>
-            <div class="sp-field" style="grid-column:1/-1"><label>WorshipTools Charts link</label>
-              <div class="sp-row"><input class="sp-in grow" data-in="set" data-k="chartsLink" value="${esc(set.chartsLink)}" placeholder="https://charts.worshiptools.com/.../list/.../music">
-              ${set.chartsLink ? `<a class="sp-btn sm" href="${esc(set.chartsLink)}" target="_blank" rel="noopener">Open</a>` : ''}</div></div>
           </div>
         </div>
 
