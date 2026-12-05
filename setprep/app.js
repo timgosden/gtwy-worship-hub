@@ -177,7 +177,6 @@
       const st = setStatus(set);
       const s = set || blankSet(sl.date, sl.svcId);
       const newDue = SP.newSongPrompts(s, ctx(), setsList());
-      const miss = missingRoles(set);
       const songs = (s.items || []).map(i => (data().songs[i.songId] || {}).title || i.title).filter(Boolean);
       return `<div class="sp-card sp-week">
         <h3>${title} <small>${esc(D.pretty(sl.date))}</small></h3>
@@ -186,7 +185,7 @@
           <dt>Leader</dt><dd>${s.leader ? esc(s.leader) : '<span class="chip warn">Nobody yet</span>'}</dd>
           <dt>Set</dt><dd><span class="chip ${st.cls}">${st.txt}</span>${songs.length ? `<div class="sp-tl-songs">${songs.map(esc).join(' / ')}</div>` : ''}</dd>
           <dt>New songs</dt><dd>${newDue.length ? newDue.map(n => chip('gold', n.song.title + ' due')).join(' ') : '<span class="sp-small">None due</span>'}</dd>
-          <dt>Rota</dt><dd>${!set || !(set.band || []).length ? '<span class="chip warn">No rota yet</span>' : miss.length ? chip('warn', 'Missing: ' + miss.join(', ')) : chip('ok', 'Filled')}</dd>
+          <dt>Rota</dt><dd>${!set || !(set.band || []).length ? '<span class="chip warn">No rota yet</span>' : chip('ok', 'Filled')}</dd>
         </dl>
         <div class="sp-row" style="margin-top:12px"><button class="sp-btn gold" data-act="open" data-id="${sl.id}">Open set builder</button></div>
       </div>`;
@@ -225,7 +224,6 @@
       saveSet(set);
       prompts = SP.newSongPrompts(set, c, all);
     }
-    const miss = missingRoles(set);
     const changes = set.posted ? SP.changes(set, c) : [];
     const lead = leaders();
 
@@ -322,7 +320,6 @@
 
         <div class="sp-card" style="margin-bottom:14px">
           <h3>Band and rota <span class="sp-small">from ChurchSuite</span></h3>
-          ${miss.length && (set.band || []).length ? `<div class="sp-banner warn">Missing: ${esc(miss.join(', '))}</div>` : ''}
           ${(set.band || []).map((b, i) => `<div class="sp-row" style="margin-bottom:6px">
             <input class="sp-in grow" data-in="band" data-i="${i}" data-k="role" value="${esc(b.role)}" placeholder="Role">
             <input class="sp-in grow" data-in="band" data-i="${i}" data-k="name" value="${esc(b.name)}" placeholder="Name">
