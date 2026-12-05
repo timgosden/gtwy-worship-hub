@@ -105,7 +105,7 @@
   /* ── routing ── */
   const VIEWS = [
     ['dash', 'Dashboard'], ['build', 'Set builder'], ['sets', 'All sets'], ['songs', 'Songs'],
-    ['sched', 'Schedule'], ['import', 'Import'], ['settings', 'Settings']
+    ['sched', 'Leaders']
   ];
   function go(v) { S.view = v; lsSet('sp:view', v); render(); window.scrollTo(0, 0); }
 
@@ -125,20 +125,6 @@
   function vDash() {
     const t = today();
     let html = '';
-    // Due and overdue checklist items in the next 2 weeks (and anything overdue)
-    const slots = SP.slots(settings(), D.add(t, -14), D.add(t, 14));
-    const due = [];
-    slots.forEach(sl => {
-      const set = data().sets[sl.id] || blankSet(sl.date, sl.svcId);
-      if (sl.date < t) return;
-      SP.checklistFor(settings(), set, t).forEach(c => {
-        if (!c.done && (c.state === 'overdue' || c.state === 'today' || D.diff(t, c.due) <= 2)) due.push({ c, sl });
-      });
-    });
-    if (due.length) {
-      html += `<div class="sp-card" style="margin-bottom:14px"><h3>Due now <span class="sp-small">reminders show here</span></h3>` +
-        due.map(({ c, sl }) => checkRow(sl.id, c, true)).join('') + `</div>`;
-    }
     // Rotation decisions
     const decide = songsList().filter(s => { const r = SP.rotationStatus(s, setsList(), t); return r && r.needsDecision; });
     if (decide.length) {
@@ -152,7 +138,7 @@
         <div style="margin-top:10px"><button class="sp-btn sm" data-act="go" data-v="sched">Plan leaders</button></div>`
         : `<p class="sp-muted">Every service has a leader.</p>`) + `</div>`;
     if (!songsList().length) {
-      html += `<div class="sp-banner" style="margin-top:14px">No songs yet. Go to <b>Import</b> to load past sets from WhatsApp, or <b>Settings</b> to load this week's sample set.</div>`;
+      html += `<div class="sp-banner" style="margin-top:14px">No songs yet. <button class="sp-btn sm gold" data-act="sample">Load this week's sample set</button></div>`;
     }
     return html;
   }
@@ -172,8 +158,6 @@
       const set = data().sets[sl.id];
       const st = setStatus(set);
       const s = set || blankSet(sl.date, sl.svcId);
-      const cl = SP.checklistFor(settings(), s, today());
-      const doneN = cl.filter(c => c.done).length;
       const newDue = SP.newSongPrompts(s, ctx(), setsList());
       const miss = missingRoles(set);
       const songs = (s.items || []).map(i => (data().songs[i.songId] || {}).title || i.title).filter(Boolean);
@@ -184,10 +168,8 @@
           <dt>Leader</dt><dd>${s.leader ? esc(s.leader) : '<span class="chip warn">Nobody yet</span>'}</dd>
           <dt>Set</dt><dd><span class="chip ${st.cls}">${st.txt}</span>${songs.length ? `<div class="sp-tl-songs">${songs.map(esc).join(' / ')}</div>` : ''}</dd>
           <dt>New songs</dt><dd>${newDue.length ? newDue.map(n => chip('gold', n.song.title + ' due')).join(' ') : '<span class="sp-small">None due</span>'}</dd>
-          <dt>Checklist</dt><dd>${doneN} of ${cl.length} done</dd>
           <dt>Rota</dt><dd>${!set || !(set.band || []).length ? '<span class="chip warn">No rota yet</span>' : miss.length ? chip('warn', 'Missing: ' + miss.join(', ')) : chip('ok', 'Filled')}</dd>
         </dl>
-        ${cl.map(c => checkRow(sl.id, c)).join('')}
         <div class="sp-row" style="margin-top:12px"><button class="sp-btn gold" data-act="open" data-id="${sl.id}">Open set builder</button></div>
       </div>`;
     }).join('');
@@ -218,7 +200,6 @@
     const c = ctx();
     const all = setsList();
     const prompts = SP.newSongPrompts(set, c, all);
-    const tm = SP.timesFor(settings(), set);
     const miss = missingRoles(set);
     const changes = set.posted ? SP.changes(set, c) : [];
     const lead = leaders();
@@ -313,32 +294,9 @@
         <div class="sp-card" style="margin-bottom:14px">
           <h3>Notes</h3>
           <div class="sp-fields">
-            <div class="sp-field"><label>Greeting</label><input class="sp-in" data-in="set" data-k="greeting" value="${esc(set.greeting)}" placeholder="e.g. Morning!"></div>
-            <div class="sp-field"><label>Sign-off</label><input class="sp-in" data-in="set" data-k="signoff" value="${esc(set.signoff)}" placeholder="e.g. Thanks everyone!"></div>
             <div class="sp-field" style="grid-column:1/-1"><label>Tech (IEMs, click, monitors, amps)</label><input class="sp-in" data-in="set" data-k="tech" value="${esc(set.tech)}" placeholder="All IEMs + Click"></div>
-            <div class="sp-field" style="grid-column:1/-1"><label>Service notes</label><textarea class="sp-ta" data-in="set" data-k="serviceNotes" placeholder="e.g. We're doing communion">${esc(set.serviceNotes)}</textarea></div>
             <div class="sp-field" style="grid-column:1/-1"><label>For sound and media</label><textarea class="sp-ta" data-in="set" data-k="soundNotes" placeholder="Who sings lead where, how a new song is introduced...">${esc(set.soundNotes)}</textarea></div>
-            <div class="sp-field" style="grid-column:1/-1"><label>Video and lighting cues</label><input class="sp-in" data-in="set" data-k="cues" value="${esc(set.cues)}"></div>
           </div>
-        </div>
-
-        <div class="sp-card" style="margin-bottom:14px">
-          <h3>Times <span class="sp-small">${tm.overridden ? 'changed for this week' : 'defaults'}</span></h3>
-          <div class="sp-fields">
-            <div class="sp-field"><label>Rehearsal date</label><input class="sp-in" type="date" data-in="times" data-k="rehearsalDate" value="${esc(tm.rehearsalDate)}"></div>
-            <div class="sp-field"><label>Rehearsal time</label><input class="sp-in" type="time" data-in="times" data-k="rehearsalTime" value="${esc(tm.rehearsalTime)}"></div>
-            <div class="sp-field"><label>Band call</label><input class="sp-in" type="time" data-in="times" data-k="call" value="${esc(tm.call)}"></div>
-            <div class="sp-field"><label>Soundcheck</label><input class="sp-in" type="time" data-in="times" data-k="soundcheck" value="${esc(tm.soundcheck)}"></div>
-          </div>
-          <div class="sp-row" style="margin-top:10px">
-            <label class="sp-row sp-small"><input type="checkbox" class="sp-cb" data-in="times" data-k="noRehearsal" ${(set.times || {}).noRehearsal ? 'checked' : ''}> No rehearsal this week</label>
-            ${tm.overridden ? '<button class="sp-btn sm" data-act="timesreset">Back to defaults</button>' : ''}
-          </div>
-        </div>
-
-        <div class="sp-card">
-          <h3>Checklist</h3>
-          ${SP.checklistFor(settings(), set, today()).map(c => checkRow(set.id, c)).join('')}
         </div>
       </div>
 
@@ -448,7 +406,7 @@
         <td class="cs-notes">${esc([i.msg, i.notes].filter(Boolean).join('. '))}</td></tr>`).join('')}
       ${set.responseTBC && !rows.some(r => r.i.section === 'response') ? '<tr class="cs-resp"><td class="n">R</td><td colspan="5">Response TBC</td></tr>' : ''}
       </tbody></table>
-      <div class="cs-foot">${esc(SP.timesLine(settings(), set))}${set.tech ? '<br>' + esc(set.tech) : ''}</div>`;
+      <div class="cs-foot">${esc(set.tech || "")}</div>`;
     document.body.appendChild(el);
   }
 
@@ -521,7 +479,6 @@
 
     html += `<div class="sp-card" style="margin-bottom:14px"><h3>Song library <span class="sp-row">
         <button class="sp-btn sm" data-act="newsong" data-title="">Add song</button>
-        <label class="sp-btn sm" style="cursor:pointer">SongSelect .txt<input type="file" accept=".txt" data-act-change="ssimport" hidden></label>
         <button class="sp-btn sm" data-act="songbank">Sync from Song Bank</button></span></h3>
       <input class="sp-in" data-in="libq" value="${esc(S.libQ)}" placeholder="Search ${songsList().length} songs" style="margin-bottom:10px">
       <div class="sp-table-wrap"><table class="sp-table"><thead><tr>
@@ -635,7 +592,7 @@
     const to = D.add(D.fmt(Date.UTC(+from.slice(0, 4), +from.slice(5, 7) - 1 + 3, 1)), -1);
     const slots = SP.slots(settings(), from, to);
     const lead = leaders();
-    const sv = settings().services, tm = settings().times, cl = settings().checklist;
+    const sv = settings().services;
     let month = '';
     let grid = '';
     slots.forEach(sl => {
@@ -648,8 +605,6 @@
         <td><input class="sp-in" list="sp-leaders2" data-in="assign" data-id="${sl.id}" value="${esc(leader)}" placeholder="Needs a leader"></td>
         <td><span class="chip ${st.cls}" data-act="open" data-id="${sl.id}" style="cursor:pointer">${st.txt}</span></td></tr>`;
     });
-    const dayOpts = (v) => D.DAYS.map((d, i) => `<option value="${i}" ${+v === i ? 'selected' : ''}>${d}</option>`).join('');
-    const people = Object.values(data().people).sort((a, b) => a.name.localeCompare(b.name));
 
     return `<div class="sp-grid two">
       <div class="sp-card" style="grid-column:1/-1">
@@ -660,14 +615,9 @@
         <div class="sp-table-wrap"><table class="sp-table"><tbody>${grid}</tbody></table></div>
       </div>
 
-      <div class="sp-card">
-        <h3>Services</h3>
-        <h4>Every week</h4>
-        ${sv.recurring.map((r, i) => `<div class="sp-row" style="margin-bottom:6px">
-          <input class="sp-in grow" data-in="svc" data-i="${i}" data-k="name" value="${esc(r.name)}">
-          <select class="sp-sel" style="width:auto" data-in="svc" data-i="${i}" data-k="weekday">${dayOpts(r.weekday)}</select>
-          <input class="sp-in md" type="time" data-in="svc" data-i="${i}" data-k="time" value="${esc(r.time)}"></div>`).join('')}
-        <h4>One-offs (Carols, Christmas Eve...)</h4>
+      <div class="sp-card" style="grid-column:1/-1">
+        <h3>Extra services</h3>
+        <p class="sp-small" style="margin-bottom:8px">Sunday Morning is added every week. Add one-offs like Carols here.</p>
         ${(sv.oneOffs || []).map((o, i) => `<div class="sp-row" style="margin-bottom:6px"><span class="grow">${esc(D.pretty(o.date))} - ${esc(o.name)} ${o.time ? esc(D.time12(o.time)) : ''}</span>
           <button class="sp-btn sm danger" data-act="oneoffrm" data-i="${i}">Remove</button></div>`).join('') || '<p class="sp-small">None yet.</p>'}
         <div class="sp-row" style="margin-top:8px">
@@ -675,36 +625,6 @@
           <input class="sp-in md" type="time" id="oo-time"><button class="sp-btn sm gold" data-act="oneoffadd">Add</button></div>
       </div>
 
-      <div class="sp-card">
-        <h3>Rehearsal and call times <span class="sp-small">defaults</span></h3>
-        ${sv.recurring.map(r => { const d = tm.bySvc[r.id] || {}; return `<h4>${esc(r.name)}</h4><div class="sp-fields">
-          <div class="sp-field"><label>Rehearsal day</label><select class="sp-sel" data-in="times-def" data-id="${r.id}" data-k="rehearsalDay"><option value="">No rehearsal</option>${dayOpts(d.rehearsalDay)}</select></div>
-          <div class="sp-field"><label>Rehearsal time</label><input class="sp-in" type="time" data-in="times-def" data-id="${r.id}" data-k="rehearsalTime" value="${esc(d.rehearsalTime)}"></div>
-          <div class="sp-field"><label>Band call</label><input class="sp-in" type="time" data-in="times-def" data-id="${r.id}" data-k="call" value="${esc(d.call)}"></div>
-          <div class="sp-field"><label>Soundcheck</label><input class="sp-in" type="time" data-in="times-def" data-id="${r.id}" data-k="soundcheck" value="${esc(d.soundcheck)}"></div></div>`; }).join('')}
-        <p class="sp-small" style="margin-top:10px">Change a single week from the set builder.</p>
-      </div>
-
-      <div class="sp-card">
-        <h3>Weekly checklist</h3>
-        ${cl.steps.map((s, i) => `<div class="sp-row" style="margin-bottom:6px">
-          <input class="sp-in grow" data-in="step" data-i="${i}" data-k="label" value="${esc(s.label)}">
-          <select class="sp-sel" style="width:auto" data-in="step" data-i="${i}" data-k="daysBefore">${[6, 5, 4, 3, 2, 1, 0].map(n => `<option value="${n}" ${+s.daysBefore === n ? 'selected' : ''}>by ${D.DAYS[(7 - n) % 7]}${n === 0 ? ' (same day)' : ''}</option>`).join('')}</select>
-          <button class="sp-btn icon sm danger" data-act="steprm" data-i="${i}">✕</button></div>`).join('')}
-        <div class="sp-row"><button class="sp-btn sm" data-act="stepadd">Add step</button></div>
-        <p class="sp-small" style="margin-top:8px">Days are shown for a Sunday service. Other services use the same number of days before.</p>
-      </div>
-
-      <div class="sp-card">
-        <h3>Rota</h3>
-        <p class="sp-muted">ChurchSuite stays the source of truth for the rota. Paste it into each set from the set builder.</p>
-        <div class="sp-field" style="margin-top:10px"><label>Roles every set needs</label>
-          <input class="sp-in" data-in="roles" value="${esc((settings().roles.required || []).join(', '))}"></div>
-        <h4>People</h4>
-        ${people.length ? `<div class="sp-table-wrap"><table class="sp-table"><tbody>${people.map(p => `<tr><td><b>${esc(p.name)}</b></td><td class="sp-small">${esc(SP.topKeys(p.roles || {}).join(', '))}</td>
-          <td><label class="sp-row sp-small"><input type="checkbox" class="sp-cb" data-in="leaderflag" data-id="${esc(p.id)}" ${p.leader ? 'checked' : ''}> Leader</label></td></tr>`).join('')}</tbody></table></div>`
-          : '<p class="sp-small">Filled in by the WhatsApp import.</p>'}
-      </div>
     </div>`;
   }
 

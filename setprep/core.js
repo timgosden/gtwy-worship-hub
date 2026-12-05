@@ -97,9 +97,9 @@
     songLine: 'title-key-ccli',   // title-key-ccli | title-ccli | title-paren-ccli
     numbered: false,
     bandLine: 'role-name',        // role-name | name-role
-    whatsapp: '{greeting}\nSongs:\n{songs}\n{response}\n\nBand:\n{band}\n\n{tech}\n\n{service_notes}\n\n{production}\n\n{charts_link}\n{call_time}\n\n{signoff}',
+    whatsapp: 'Songs:\n{songs}\n{response}\n\nBand:\n{band}\n\n{tech}\n\n{production}\n\n{charts_link}',
     emailSubject: 'Set, band and times for {date}',
-    emailBody: 'Hi all,\n\nHere is everything for {date} ({service}).{theme_line}\n\nSONGS (click sheet)\n{click_sheet}\n{response}\n\nBAND\n{band}\n\n{tech}\n\nTIMES\n{times_block}\n\n{charts_link}\n\n{service_notes}\n\n{production}\n\n{signoff_or_thanks}\n{leader}',
+    emailBody: 'Hi all,\n\nHere is everything for {date}.{theme_line}\n\nSONGS\n{click_sheet}\n{response}\n\nBAND\n{band}\n\n{tech}\n\n{charts_link}\n\n{production}\n\nThanks,\n{leader}',
     tweak: 'Just a tweak to the running order after our practice:\n\n{songs}\n{response}',
     response: 'Response song will be {response_songs}',
     correction: 'Correction for {date}:\n{changes}'
@@ -369,7 +369,6 @@
     }).map(function (i) { var s = songs[i.songId]; return (s && s.title) || i.title; });
     if (needPresenter.length) prod.push('May need adding to Presenter: ' + needPresenter.join(', '));
     if (set.soundNotes) prod.push(set.soundNotes.trim());
-    if (set.cues) prod.push('Video and lighting: ' + set.cues.trim());
     var production = prod.length ? 'For sound and media:\n' + prod.join('\n') : '';
 
     var times = SP.timesFor(settings, set);
