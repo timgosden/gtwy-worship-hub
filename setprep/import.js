@@ -348,6 +348,14 @@
       s.band = s.members.filter(function (m) { return !m.unavailable; }).map(function (m) {
         return { role: m.roles.join('/'), name: short[m.full], full: m.full, extra: '' };
       });
+      // Usual order: leaders, vocals, guitar, keys, bass, drums, then anyone else
+      var ORDER = ['WL', 'Supporting Vox', 'Vox', 'Guitar', 'Keys', 'Bass', 'Drums'];
+      var rank = function (b) {
+        var r = b.role.split('/').map(function (x) { var i = ORDER.indexOf(x); return i < 0 ? 99 : i; });
+        return r.length ? Math.min.apply(null, r) : 99;
+      };
+      s.band = s.band.map(function (b, i) { return [rank(b), i, b]; })
+        .sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; });
     });
     return services;
   };
