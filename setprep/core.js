@@ -460,7 +460,7 @@
       var b = before.filter(function (x) { return x.songId === i.songId; })[0];
       if (!b) return;
       if (b.key !== i.key) out.push('Key change: ' + nm(i) + ' now in ' + (i.key || '?') + ' (was ' + (b.key || '?') + ')');
-      if (b.section !== i.section) out.push(nm(i) + ' moved to ' + (i.section === 'response' ? 'response' : 'main set'));
+      if ((b.section === 'response') !== (i.section === 'response')) out.push(nm(i) + ' moved to ' + (i.section === 'response' ? 'response' : 'main set'));
       if (b.msg !== i.msg) out.push(nm(i) + ': ' + (i.msg || 'full song'));
     });
     var common = aIds.filter(function (id) { return bIds.indexOf(id) >= 0; });

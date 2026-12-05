@@ -62,6 +62,10 @@ input[type=checkbox].sp-cb { width: 20px; height: 20px; accent-color: var(--gold
 /* song rows in the builder */
 .sp-song { border: 1px solid var(--border); background: var(--bg-card2); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
 .sp-song.resp { border-left: 3px solid #6f8fa8; }
+.sp-part { margin: 14px 0 6px; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gold); }
+.sp-part:first-child { margin-top: 0; }
+.sp-part .sp-small { text-transform: none; letter-spacing: 0; color: var(--muted); }
+.sp-part-empty { margin: 0 0 8px; opacity: .7; }
 .sp-song-top { display: flex; gap: 10px; align-items: flex-start; }
 .sp-num { font-weight: 800; color: var(--gold); width: 20px; flex: 0 0 auto; padding-top: 2px; }
 .sp-song-title { font-weight: 700; font-size: 15px; }

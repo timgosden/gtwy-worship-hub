@@ -58,6 +58,24 @@
     };
   }
   function curSet() { return data().sets[S.setId] || S.draft; }
+  // The flow of a set. 'main' is an older song not yet given a part.
+  const PARTS = [
+    ['main', 'Not sorted yet', ''],
+    ['gather', 'Gathering', 'Call to worship - pulling everyone in'],
+    ['reveal', 'Revelation', 'Who God is and what he has done for us'],
+    ['encounter', 'Encounter', 'Inviting the Holy Spirit, surrendering to God'],
+    ['response', 'Post-preach response', 'After the talk']
+  ];
+  const partRank = sec => { const i = PARTS.findIndex(p => p[0] === sec); return i < 0 ? 0 : i; };
+  function sortParts(set) {
+    const before = (set.items || []).map(i => i.songId).join();
+    set.items = (set.items || []).map((it, i) => [partRank(it.section), i, it]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+    return before !== set.items.map(i => i.songId).join();
+  }
+  function nextPart(set) {
+    const main = (set.items || []).filter(i => i.section !== 'response');
+    return main.length ? main[main.length - 1].section || 'gather' : 'gather';
+  }
   function openSet(id) {
     const [date, svcId] = id.split('_');
     S.setId = id;
@@ -203,7 +221,7 @@
     // Scheduled new songs go straight into upcoming sets (unless a leader took one out)
     const auto = set.date >= today() ? prompts.filter(p => p.state === 'due' && (set.autoSkip || []).indexOf(p.song.id) < 0) : [];
     if (auto.length) {
-      auto.forEach(p => set.items.push({ songId: p.song.id, key: p.song.key || '', msg: '', notes: '', section: 'main', isNew: D.diff(p.song.rotation.start, set.date) < 28, auto: true }));
+      auto.forEach(p => set.items.push({ songId: p.song.id, key: p.song.key || '', msg: '', notes: '', section: nextPart(set), isNew: D.diff(p.song.rotation.start, set.date) < 28, auto: true }));
       saveSet(set);
       prompts = SP.newSongPrompts(set, c, all);
     }
@@ -211,8 +229,9 @@
     const changes = set.posted ? SP.changes(set, c) : [];
     const lead = leaders();
 
+    if (sortParts(set)) saveSet(set);
     let n = 0;
-    const songsHtml = (set.items || []).map((it, idx) => {
+    const songHtml = (it, idx) => {
       const song = data().songs[it.songId] || {};
       const warns = SP.songWarnings(it, set, c, all);
       const num = it.section === 'response' ? 'R' : ++n;
@@ -233,15 +252,21 @@
           <input class="sp-in sm" data-in="item" data-i="${idx}" data-k="key" value="${esc(it.key)}" placeholder="${esc(song.key || 'Key')}" aria-label="Key this week">
           <input class="sp-in grow" data-in="item" data-i="${idx}" data-k="msg" value="${esc(it.msg)}" placeholder="In message (e.g. Bridge only)">
           <input class="sp-in grow" data-in="item" data-i="${idx}" data-k="notes" value="${esc(it.notes)}" placeholder="Click sheet note (e.g. GROOVE)">
-          <select class="sp-sel" style="width:auto" data-in="item" data-i="${idx}" data-k="section">
-            <option value="main" ${it.section !== 'response' ? 'selected' : ''}>Main set</option>
-            <option value="response" ${it.section === 'response' ? 'selected' : ''}>Response</option>
+          <select class="sp-sel" style="width:auto" data-in="item" data-i="${idx}" data-k="section" aria-label="Part of the set">
+            ${PARTS.filter(p => p[0] !== 'main' || it.section === 'main' || !it.section).map(p => `<option value="${p[0]}" ${(it.section || 'main') === p[0] ? 'selected' : ''}>${p[1]}</option>`).join('')}
           </select>
           <label class="sp-small sp-row" style="gap:4px"><input type="checkbox" class="sp-cb" data-in="item" data-i="${idx}" data-k="isNew" ${it.isNew ? 'checked' : ''}>NEW</label>
           <label class="sp-small sp-row" style="gap:4px"><input type="checkbox" class="sp-cb" data-in="item" data-i="${idx}" data-k="maybe" ${it.maybe ? 'checked' : ''}>Maybe</label>
         </div>
         ${warns.length ? `<div class="chips">${warns.map(w => chip(w.level, w.msg)).join('')}</div>` : ''}
       </div>`;
+    };
+    const items = set.items || [];
+    const songsHtml = !items.length ? '' : PARTS.map(([k, label, hint]) => {
+      const here = items.map((it, idx) => [it, idx]).filter(([it]) => (it.section || 'main') === k);
+      if (k === 'main' && !here.length) return '';
+      return `<div class="sp-part"><b>${esc(label)}</b>${hint ? ' <span class="sp-small">' + esc(hint) + '</span>' : ''}</div>`
+        + (here.length ? here.map(([it, idx]) => songHtml(it, idx)).join('') : '<p class="sp-small sp-part-empty">Nothing here yet</p>');
     }).join('');
 
     return `
@@ -411,7 +436,7 @@
     if (!song) return;
     if ((set.items || []).some(i => i.songId === id)) { toast('Already in the set'); return; }
     const rs = SP.rotationStatus(song, setsList(), set.date);
-    set.items.push({ songId: id, key: song.key || '', msg: '', notes: '', section: 'main', isNew: !!markNew || !!(rs && (rs.state === 'due') && D.diff(song.rotation.start, set.date) < 28) });
+    set.items.push({ songId: id, key: song.key || '', msg: '', notes: '', section: nextPart(set), isNew: !!markNew || !!(rs && (rs.state === 'due') && D.diff(song.rotation.start, set.date) < 28) });
     saveSet(set); render();
     setTimeout(() => { const q = $('#sp-songq'); if (q) q.focus(); }, 0);
   }
@@ -972,6 +997,7 @@
     mv: a => {
       const set = curSet(), i = +a.dataset.i, j = i + +a.dataset.d;
       if (j < 0 || j >= set.items.length) return;
+      if ((set.items[i].section || 'main') !== (set.items[j].section || 'main')) { set.items[i].section = set.items[j].section; sortParts(set); saveSet(set); render(); return; }
       const t = set.items[i]; set.items[i] = set.items[j]; set.items[j] = t; saveSet(set); render();
     },
     rm: a => {
