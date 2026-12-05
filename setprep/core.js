@@ -343,7 +343,7 @@
   SP.bandLines = function (band, tpl) {
     return (band || []).filter(function (b) { return b.name || b.role; }).map(function (b) {
       var name = b.name || 'TBC';
-      var s = tpl.bandLine === 'name-role' ? name + ' - ' + b.role : b.role + ' - ' + name;
+      var s = !b.role ? name : tpl.bandLine === 'name-role' ? name + ' - ' + b.role : b.role + ' - ' + name;
       return s + (b.extra ? ' ' + b.extra : '');
     }).join('\n');
   };

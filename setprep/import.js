@@ -272,6 +272,86 @@
     return out;
   };
 
+  /* ── ChurchSuite rota export (.csv): Date, Time, Service Note, Note, Team, Members ── */
+  SP.parseCSV = function (text) {
+    var rows = [], row = [], cur = '', q = false;
+    text = text.replace(/\r/g, '');
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (q) { if (c === '"' && text[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+      else if (c === '"') q = true; else if (c === ',') { row.push(cur.trim()); cur = ''; }
+      else if (c === '\n') { row.push(cur.trim()); rows.push(row); row = []; cur = ''; } else cur += c;
+    }
+    row.push(cur.trim()); rows.push(row); return rows;
+  };
+
+  var CS_ROLES = [
+    [/worship leader/i, 'WL'], [/supporting vocalist/i, 'Supporting Vox'], [/vocalist/i, 'Vox'],
+    [/guitarist/i, 'Guitar'], [/keyboard/i, 'Keys'], [/bass/i, 'Bass'], [/drummer/i, 'Drums']
+  ];
+  function csRole(r) {
+    for (var i = 0; i < CS_ROLES.length; i++) if (CS_ROLES[i][0].test(r)) return CS_ROLES[i][1];
+    return r.trim();
+  }
+  var MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+
+  // "Tim Gosden (Guitarist, Worship Leader)Phil Heald (Drummer)!! Rick Yallop (Drummer)Tom Williams..."
+  SP.parseMembers = function (txt) {
+    if (!txt) return [];
+    var parts = txt.replace(/\)/g, ')|').replace(/([a-z]{3,})([A-Z])/g, '$1|$2').split('|');
+    var out = [];
+    parts.forEach(function (p) {
+      p = p.trim(); if (!p) return;
+      var unavailable = /^--/.test(p);
+      p = p.replace(/^(!!|\*\*|--)\s*/, '');
+      var m = /^(.*?)\s*(?:\(([^)]*)\))?$/.exec(p);
+      var name = m[1].trim(); if (!name) return;
+      var roles = (m[2] || '').split(/\s*,\s*/).filter(Boolean).map(csRole);
+      roles.sort(function (a, b) { return (b === 'WL') - (a === 'WL'); });
+      out.push({ full: name, roles: roles, unavailable: unavailable });
+    });
+    return out;
+  };
+
+  // Short names the way the team writes them: first name, plus surname initial if the first name is shared
+  SP.shortNames = function (fullNames) {
+    var byFirst = {};
+    fullNames.forEach(function (n) { var f = n.split(' ')[0]; byFirst[f] = byFirst[f] || {}; byFirst[f][n] = 1; });
+    var out = {};
+    fullNames.forEach(function (n) {
+      var w = n.split(' '), f = w[0];
+      out[n] = Object.keys(byFirst[f]).length > 1 && w[1] ? f + ' ' + w[w.length - 1].charAt(0) : f;
+    });
+    return out;
+  };
+
+  SP.parseChurchSuite = function (text) {
+    var rows = SP.parseCSV(text);
+    var head = rows.shift().map(function (h) { return h.toLowerCase(); });
+    var ci = function (n) { return head.indexOf(n); };
+    var iD = ci('date'), iT = ci('time'), iN = ci('note'), iS = ci('service note'), iM = ci('members');
+    if (iD < 0 || iM < 0) throw new Error('This does not look like a ChurchSuite rota export');
+    var services = [], all = {};
+    rows.forEach(function (r) {
+      var dm = /^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/.exec(r[iD] || '');
+      if (!dm) return;
+      var date = dm[3] + '-' + SP.pad(MON[dm[2].toLowerCase()]) + '-' + SP.pad(+dm[1]);
+      var members = SP.parseMembers(r[iM]);
+      members.forEach(function (m) { all[m.full] = 1; });
+      var tm = /^(\d{1,2}):(\d{2})\s*(am|pm)$/i.exec(r[iT] || '');
+      var h = tm ? (+tm[1] % 12) + (/pm/i.test(tm[3]) ? 12 : 0) : 0;
+      services.push({ date: date, time: tm ? SP.pad(h) + ':' + tm[2] : '', note: [r[iS], r[iN]].filter(Boolean).join(' - ').trim(), members: members });
+    });
+    var short = SP.shortNames(Object.keys(all));
+    services.forEach(function (s) {
+      s.leaders = s.members.filter(function (m) { return m.roles.indexOf('WL') >= 0; }).map(function (m) { return m.full; });
+      s.band = s.members.filter(function (m) { return !m.unavailable; }).map(function (m) {
+        return { role: m.roles.join('/'), name: short[m.full], full: m.full, extra: '' };
+      });
+    });
+    return services;
+  };
+
   /* ── SongSelect .txt: keep title, authors and CCLI number only (lyrics are discarded) ── */
   SP.parseSongSelect = function (text) {
     var lines = clean(text).split('\n').map(function (l) { return l.trim(); });

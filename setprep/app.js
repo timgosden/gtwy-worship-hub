@@ -247,6 +247,7 @@
       </div>
     </div>
 
+    ${set.csNote ? `<p class="sp-small" style="margin:-4px 0 12px">ChurchSuite: ${esc(set.csNote)}</p>` : ''}
     ${prompts.map(p => `<div class="sp-banner">New song due this week: <b>${esc(p.song.title)}</b>${p.state === 'monthly' ? ' (monthly follow-up)' : ''}. <button class="sp-btn sm gold" data-act="addsong" data-id="${p.song.id}" data-new="1">Add it</button></div>`).join('')}
     ${changes.length ? `<div class="sp-banner warn"><b>Changed since it was posted (${esc(new Date(set.posted.at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}):</b><br>${changes.map(esc).join('<br>').replace(/\n/g, '<br>')}<br><button class="sp-btn sm" style="margin-top:8px" data-act="otab" data-t="fu">Write a correction</button></div>` : ''}
 
@@ -285,10 +286,7 @@
             <input class="sp-in" style="width:130px" data-in="band" data-i="${i}" data-k="extra" value="${esc(b.extra)}" placeholder="Extra">
             <button class="sp-btn icon sm danger" data-act="bandrm" data-i="${i}" aria-label="Remove">✕</button></div>`).join('')}
           <div class="sp-row"><button class="sp-btn sm" data-act="bandadd">Add person</button></div>
-          <details style="margin-top:12px"><summary class="sp-small" style="cursor:pointer">Paste the rota from ChurchSuite</summary>
-            <textarea class="sp-ta" id="sp-rotapaste" placeholder="Paste Role and Name rows here (tab-separated)" style="margin-top:8px"></textarea>
-            <div class="sp-row" style="margin-top:6px"><button class="sp-btn sm gold" data-act="rotause">Use this rota</button>
-            <span class="sp-small">Replaces the band list above.</span></div></details>
+          <div class="sp-row" style="margin-top:10px"><label class="sp-btn sm" style="cursor:pointer">Upload ChurchSuite rota (.csv)<input type="file" accept=".csv,text/csv" data-act-change="csrota" hidden></label></div>
         </div>
 
         <div class="sp-card" style="margin-bottom:14px">
@@ -607,6 +605,7 @@
     return `<div class="sp-grid two">
       <div class="sp-card" style="grid-column:1/-1">
         <h3>Leader schedule <span class="sp-row">
+          <label class="sp-btn sm" style="cursor:pointer">Upload ChurchSuite rota (.csv)<input type="file" accept=".csv,text/csv" data-act-change="csrota" hidden></label>
           <button class="sp-btn sm" data-act="schedmv" data-d="-3">← Earlier</button>
           <button class="sp-btn sm" data-act="schedmv" data-d="3">Later →</button></span></h3>
         <datalist id="sp-leaders2">${lead.map(l => `<option value="${esc(l)}">`).join('')}</datalist>
@@ -1016,7 +1015,34 @@
     sample: loadSample
   };
 
+  function applyChurchSuite(text) {
+    let list;
+    try { list = SP.parseChurchSuite(text); } catch (e) { alert(e.message); return; }
+    const sv = settings().services; sv.oneOffs = sv.oneOffs || [];
+    const writes = []; let n = 0, svcChanged = false;
+    list.forEach(cs => {
+      if (!cs.band.length) return; // e.g. "No church"
+      let svcId = 'sun-am';
+      if (!(D.dow(cs.date) === 0 && cs.time && cs.time < '12:00')) {
+        const name = (cs.note.split(' - ')[0] || 'Extra service').trim();
+        let o = sv.oneOffs.filter(x => x.date === cs.date && x.csTime === cs.time)[0];
+        if (!o) { o = { id: 'x' + SP.uid(), date: cs.date, name, time: cs.time, csTime: cs.time }; sv.oneOffs.push(o); svcChanged = true; }
+        svcId = o.id;
+      }
+      const id = SP.slotId(cs.date, svcId);
+      const set = Object.assign({}, data().sets[id] || blankSet(cs.date, svcId));
+      const old = set.band || [];
+      set.band = cs.band.map(b => { const o = old.filter(x => x.name === b.name)[0]; return { role: b.role, name: b.name, extra: o ? o.extra : '' }; });
+      if (cs.leaders.length) set.leader = cs.leaders.join(' and ');
+      set.csNote = cs.note;
+      writes.push(['sets', set]); n++;
+    });
+    if (svcChanged) writes.unshift(['settings', sv]);
+    store.putMany(writes); render(); toast(n + ' services updated from ChurchSuite');
+  }
+
   const CHANGE = {
+    csrota: el => { const f = el.files[0]; if (f) f.text().then(applyChurchSuite); el.value = ''; },
     pickslot: el => { openSet(el.value); },
     pickdate: el => {
       if (!el.value) return;
