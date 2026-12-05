@@ -406,7 +406,7 @@
       tech: set.tech || '',
       service_notes: set.serviceNotes || '',
       production: production,
-      charts_link: set.chartsLink ? 'Charts: ' + set.chartsLink : '',
+      charts_link: '',
       call_time: SP.timesLine(settings, set),
       times_block: tb.join('\n'),
       click_sheet: click,
