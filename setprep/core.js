@@ -67,7 +67,8 @@
       services: {
         id: 'services',
         recurring: [{ id: 'sun-am', name: 'Sunday Morning', weekday: 0, time: '10:30', site: 'Central' }],
-        oneOffs: [] // {id, date, name, time}
+        oneOffs: [], // {id, date, name, time}
+        noService: ['2026-12-27'] // Sundays with no morning service
       },
       times: {
         id: 'times',
@@ -126,7 +127,7 @@
     svc.recurring.forEach(function (r) {
       var d = D.add(from, (7 + r.weekday - D.dow(from)) % 7);
       while (d <= to) {
-        out.push({ id: SP.slotId(d, r.id), date: d, svcId: r.id, name: r.name, time: r.time, recurring: true });
+        if ((svc.noService || []).indexOf(d) < 0) out.push({ id: SP.slotId(d, r.id), date: d, svcId: r.id, name: r.name, time: r.time, recurring: true });
         d = D.add(d, 7);
       }
     });

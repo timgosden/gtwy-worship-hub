@@ -199,7 +199,14 @@
     const set = curSet();
     const c = ctx();
     const all = setsList();
-    const prompts = SP.newSongPrompts(set, c, all);
+    let prompts = SP.newSongPrompts(set, c, all);
+    // Scheduled new songs go straight into upcoming sets (unless a leader took one out)
+    const auto = set.date >= today() ? prompts.filter(p => p.state === 'due' && (set.autoSkip || []).indexOf(p.song.id) < 0) : [];
+    if (auto.length) {
+      auto.forEach(p => set.items.push({ songId: p.song.id, key: p.song.key || '', msg: '', notes: '', section: 'main', isNew: D.diff(p.song.rotation.start, set.date) < 28, auto: true }));
+      saveSet(set);
+      prompts = SP.newSongPrompts(set, c, all);
+    }
     const miss = missingRoles(set);
     const changes = set.posted ? SP.changes(set, c) : [];
     const lead = leaders();
@@ -967,7 +974,11 @@
       if (j < 0 || j >= set.items.length) return;
       const t = set.items[i]; set.items[i] = set.items[j]; set.items[j] = t; saveSet(set); render();
     },
-    rm: a => { const set = curSet(); set.items.splice(+a.dataset.i, 1); saveSet(set); render(); },
+    rm: a => {
+      const set = curSet(); const it = set.items.splice(+a.dataset.i, 1)[0];
+      if (it && it.auto) set.autoSkip = (set.autoSkip || []).concat(it.songId);
+      saveSet(set); render();
+    },
     addsong: a => addSongToSet(a.dataset.id, a.dataset.new === '1'),
     addbank: a => addFromBank(a.dataset.ccli),
     newsong: a => { S.pendingAdd = S.view === 'build'; songModal(null, a.dataset.title); },
@@ -1074,7 +1085,11 @@
     const sv = settings().services; sv.oneOffs = sv.oneOffs || [];
     const writes = []; let n = 0, svcChanged = false;
     list.forEach(cs => {
-      if (!cs.band.length) return; // e.g. "No church"
+      if (!cs.band.length) { // e.g. "No church"
+        sv.noService = sv.noService || [];
+        if (D.dow(cs.date) === 0 && /no (church|service)/i.test(cs.note) && sv.noService.indexOf(cs.date) < 0) { sv.noService.push(cs.date); svcChanged = true; }
+        return;
+      }
       let svcId = 'sun-am';
       if (!(D.dow(cs.date) === 0 && cs.time && cs.time < '12:00')) {
         const name = (cs.note.split(' - ')[0] || 'Extra service').trim();
