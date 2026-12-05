@@ -323,10 +323,8 @@
         <textarea class="sp-ta mono" id="o-wa">${esc(m.whatsapp)}</textarea>
         <div class="sp-row" style="margin-top:8px">
           <button class="sp-btn gold" data-act="copy" data-src="o-wa">Copy</button>
-          <button class="sp-btn wa" data-act="wa" data-src="o-wa">Open in WhatsApp</button>
           <button class="sp-btn" data-act="posted">${set.posted ? 'Mark as posted again' : 'Mark as posted'}</button>
-        </div>
-        <p class="sp-small" style="margin-top:8px">WhatsApp opens with the text filled in. You choose the group and press send.</p>`;
+        </div>`;
     } else if (S.outTab === 'email') {
       el.innerHTML = warn + `<div class="sp-field" style="margin-bottom:8px"><label>To (saved band list)</label>
           <input class="sp-in" id="o-to" data-in="emails" value="${esc(emails)}" placeholder="name@example.com, name2@example.com"></div>
@@ -340,12 +338,12 @@
     } else {
       el.innerHTML = `
         <h4>Running order tweak</h4><textarea class="sp-ta mono" style="min-height:150px" id="o-tw">${esc(m.tweak)}</textarea>
-        <div class="sp-row" style="margin-top:6px"><button class="sp-btn sm gold" data-act="copy" data-src="o-tw">Copy</button><button class="sp-btn sm wa" data-act="wa" data-src="o-tw">WhatsApp</button></div>
+        <div class="sp-row" style="margin-top:6px"><button class="sp-btn sm gold" data-act="copy" data-src="o-tw">Copy</button></div>
         <h4>Response song confirmed</h4><textarea class="sp-ta mono" style="min-height:60px" id="o-rs">${esc(m.response)}</textarea>
-        <div class="sp-row" style="margin-top:6px"><button class="sp-btn sm gold" data-act="copy" data-src="o-rs">Copy</button><button class="sp-btn sm wa" data-act="wa" data-src="o-rs">WhatsApp</button></div>
+        <div class="sp-row" style="margin-top:6px"><button class="sp-btn sm gold" data-act="copy" data-src="o-rs">Copy</button></div>
         <h4>Correction</h4>${set.posted ? '' : '<p class="sp-small">Mark the set as posted first, then changes show up here.</p>'}
         <textarea class="sp-ta mono" style="min-height:110px" id="o-co">${esc(m.correction)}</textarea>
-        <div class="sp-row" style="margin-top:6px"><button class="sp-btn sm gold" data-act="copy" data-src="o-co">Copy</button><button class="sp-btn sm wa" data-act="wa" data-src="o-co">WhatsApp</button></div>`;
+        <div class="sp-row" style="margin-top:6px"><button class="sp-btn sm gold" data-act="copy" data-src="o-co">Copy</button></div>`;
     }
     $$('textarea.mono', el).forEach(ta => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 4, 720) + 'px'; });
   }
