@@ -447,7 +447,12 @@
     SP.slots(settings(), t, D.add(t, 56)).forEach(sl => { if (!data().sets[sl.id]) rows.push({ id: sl.id, date: sl.date, svcId: sl.svcId, set: null }); });
     let list = rows.filter(r => (!f.leader || (r.set && r.set.leader === f.leader)) && (!f.svc || r.svcId === f.svc) &&
       (f.range === 'all' || (f.range === 'upcoming' ? r.date >= t : r.date < t)));
-    list.sort((a, b) => a.date < b.date ? 1 : -1);
+    // Nearest first: upcoming soonest to furthest, then past most recent to oldest
+    list.sort((a, b) => {
+      const ap = a.date < t, bp = b.date < t;
+      if (ap !== bp) return ap ? 1 : -1;
+      return ap ? (a.date < b.date ? 1 : -1) : (a.date < b.date ? -1 : 1);
+    });
     let html = `<div class="sp-card" style="margin-bottom:6px"><div class="sp-row">
       <select class="sp-sel grow" data-in="filter" data-k="leader"><option value="">All leaders</option>${lead.map(l => `<option ${f.leader === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
       <select class="sp-sel grow" data-in="filter" data-k="svc"><option value="">All services</option>${svcs.map(s => `<option value="${s.id}" ${f.svc === s.id ? 'selected' : ''}>${esc(s.name)}${s.date ? ' (' + D.short(s.date) + ')' : ''}</option>`).join('')}</select>
@@ -455,7 +460,9 @@
     </div></div>`;
     let month = '';
     const thisSun = D.sundayOnOrAfter(t);
+    let pastHead = false;
     list.forEach(r => {
+      if (r.date < t && !pastHead && f.range === 'all') { html += `<div class="sp-month">Past</div>`; pastHead = true; month = ''; }
       const m = D.monthName(r.date);
       if (m !== month) { html += `<div class="sp-month">${esc(m)}</div>`; month = m; }
       const s = r.set, st = setStatus(s);
