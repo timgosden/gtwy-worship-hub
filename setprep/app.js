@@ -250,8 +250,7 @@
         </div>
         <div class="sp-song-ctl">
           <input class="sp-in sm" data-in="item" data-i="${idx}" data-k="key" value="${esc(it.key)}" placeholder="${esc(song.key || 'Key')}" aria-label="Key this week">
-          <input class="sp-in grow" data-in="item" data-i="${idx}" data-k="msg" value="${esc(it.msg)}" placeholder="In message (e.g. Bridge only)">
-          <input class="sp-in grow" data-in="item" data-i="${idx}" data-k="notes" value="${esc(it.notes)}" placeholder="Click sheet note (e.g. GROOVE)">
+          <input class="sp-in grow" data-in="item" data-i="${idx}" data-k="msg" value="${esc(it.msg)}" placeholder="Note (e.g. Bridge only)">
           <select class="sp-sel" style="width:auto" data-in="item" data-i="${idx}" data-k="section" aria-label="Part of the set">
             ${PARTS.filter(p => p[0] !== 'main' || it.section === 'main' || !it.section).map(p => `<option value="${p[0]}" ${(it.section || 'main') === p[0] ? 'selected' : ''}>${p[1]}</option>`).join('')}
           </select>
@@ -274,14 +273,12 @@
       <div class="sp-row">
         <div class="grow" style="flex:2 1 260px"><label class="sp-lbl">Service</label>
           <select class="sp-sel" data-act-change="pickslot">${slotOptions(set)}</select></div>
-        <div class="grow"><label class="sp-lbl">Other date</label>
-          <input class="sp-in" type="date" data-act-change="pickdate" value=""></div>
       </div>
     </div>
 
     ${set.csNote ? `<p class="sp-small" style="margin:-4px 0 12px">ChurchSuite: ${esc(set.csNote)}</p>` : ''}
     ${prompts.map(p => `<div class="sp-banner">New song due this week: <b>${esc(p.song.title)}</b>${p.state === 'monthly' ? ' (monthly follow-up)' : ''}. <button class="sp-btn sm gold" data-act="addsong" data-id="${p.song.id}" data-new="1">Add it</button></div>`).join('')}
-    ${changes.length ? `<div class="sp-banner warn"><b>Changed since it was posted (${esc(new Date(set.posted.at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}):</b><br>${changes.map(esc).join('<br>').replace(/\n/g, '<br>')}<br><button class="sp-btn sm" style="margin-top:8px" data-act="otab" data-t="fu">Write a correction</button></div>` : ''}
+    ${changes.length ? `<div class="sp-banner warn"><b>Changed since it was posted (${esc(new Date(set.posted.at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}):</b><br>${changes.map(esc).join('<br>').replace(/\n/g, '<br>')}</div>` : ''}
 
     <div class="sp-grid build">
       <div>
@@ -296,8 +293,7 @@
 
         <div class="sp-card" style="margin-bottom:14px">
           <h3>Songs <span class="sp-row">
-            <button class="sp-btn sm" data-act="dupe">Duplicate last week</button>
-            <button class="sp-btn sm" data-act="clicksheet">Click sheet</button></span></h3>
+            <button class="sp-btn sm" data-act="dupe">Duplicate last week</button></span></h3>
           ${songsHtml || '<p class="sp-muted" style="margin-bottom:10px">No songs yet. Search the library below, or duplicate last week.</p>'}
           <div class="sp-search" style="margin-top:10px">
             <input class="sp-in" id="sp-songq" data-in="songq" placeholder="Add a song: search title, author or CCLI" autocomplete="off">
@@ -329,10 +325,7 @@
 
       <div class="sp-sticky">
         <div class="sp-card">
-          <h3>Drafts <span class="sp-small">nothing is sent from here</span></h3>
-          <div class="sp-otabs">
-            ${[['wa', 'WhatsApp'], ['email', 'Email'], ['fu', 'Follow-ups']].map(([k, l]) => `<button class="sp-otab ${S.outTab === k ? 'on' : ''}" data-act="otab" data-t="${k}">${l}</button>`).join('')}
-          </div>
+          <h3>WhatsApp message <span class="sp-small">nothing is sent from here</span></h3>
           <div id="sp-out"></div>
         </div>
       </div>
@@ -342,36 +335,13 @@
   function refreshOutputs() {
     const set = curSet(); const el = $('#sp-out'); if (!el || !set) return;
     const m = SP.buildMessages(set, ctx());
-    const emails = settings().emails.band || '';
     const checks = validateSetForMessage(set);
     const warn = checks.length ? `<div class="sp-banner err">${checks.map(esc).join('<br>')}</div>` : '';
-    if (S.outTab === 'wa') {
-      el.innerHTML = warn + `<p class="sp-small" style="margin-bottom:6px">Band, sound and media in one message. Edit freely before copying.</p>
-        <textarea class="sp-ta mono" id="o-wa">${esc(m.whatsapp)}</textarea>
-        <div class="sp-row" style="margin-top:8px">
-          <button class="sp-btn gold" data-act="copy" data-src="o-wa">Copy</button>
-          <button class="sp-btn" data-act="posted">${set.posted ? 'Mark as posted again' : 'Mark as posted'}</button>
-        </div>`;
-    } else if (S.outTab === 'email') {
-      el.innerHTML = warn + `<div class="sp-field" style="margin-bottom:8px"><label>To (saved band list)</label>
-          <input class="sp-in" id="o-to" data-in="emails" value="${esc(emails)}" placeholder="name@example.com, name2@example.com"></div>
-        <div class="sp-field" style="margin-bottom:8px"><label>Subject</label><input class="sp-in" id="o-sub" value="${esc(m.emailSubject)}"></div>
-        <textarea class="sp-ta mono" id="o-email">${esc(m.emailBody)}</textarea>
-        <div class="sp-row" style="margin-top:8px">
-          <button class="sp-btn gold" data-act="copy" data-src="o-email">Copy</button>
-          <button class="sp-btn" data-act="gmail">Open in Gmail</button>
-        </div>
-        <p class="sp-small" style="margin-top:8px">Gmail opens a draft. You check it and press send.</p>`;
-    } else {
-      el.innerHTML = `
-        <h4>Running order tweak</h4><textarea class="sp-ta mono" style="min-height:150px" id="o-tw">${esc(m.tweak)}</textarea>
-        <div class="sp-row" style="margin-top:6px"><button class="sp-btn sm gold" data-act="copy" data-src="o-tw">Copy</button></div>
-        <h4>Response song confirmed</h4><textarea class="sp-ta mono" style="min-height:60px" id="o-rs">${esc(m.response)}</textarea>
-        <div class="sp-row" style="margin-top:6px"><button class="sp-btn sm gold" data-act="copy" data-src="o-rs">Copy</button></div>
-        <h4>Correction</h4>${set.posted ? '' : '<p class="sp-small">Mark the set as posted first, then changes show up here.</p>'}
-        <textarea class="sp-ta mono" style="min-height:110px" id="o-co">${esc(m.correction)}</textarea>
-        <div class="sp-row" style="margin-top:6px"><button class="sp-btn sm gold" data-act="copy" data-src="o-co">Copy</button></div>`;
-    }
+    el.innerHTML = warn + `<textarea class="sp-ta mono" id="o-wa">${esc(m.whatsapp)}</textarea>
+      <div class="sp-row" style="margin-top:8px">
+        <button class="sp-btn gold" data-act="copy" data-src="o-wa">Copy</button>
+        <button class="sp-btn" data-act="posted">${set.posted ? 'Mark as posted again' : 'Mark as posted'}</button>
+      </div>`;
     $$('textarea.mono', el).forEach(ta => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 4, 720) + 'px'; });
   }
 
