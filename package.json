@@ -1,0 +1,11 @@
+{
+  "name": "gtwy-worship-hub",
+  "private": true,
+  "description": "Gateway Vineyard Worship Hub",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -1,7 +1,7 @@
 /* Set Prep - storage.
    Two backends with the same shape (rows of {coll, id, json}):
    - local: this browser only (used until shared storage is switched on)
-   - shared: a Google Apps Script web app writing to a Google Sheet, behind a team passcode
+   - shared: the hub's server (server.js) on Railway, behind a team passcode
    Switch by setting SP.CONFIG.apiUrl in setprep/config.js. */
 (function (SP) {
   'use strict';
@@ -72,6 +72,13 @@
     }
     store.setStatus('loading');
     return api({ action: 'all' }).then(function (j) {
+      var local = localRows();
+      if (!(j.rows || []).length && local.length) {
+        // First time shared: copy what this device already has up to the server
+        return api({ action: 'putMany', rows: local }).then(function () { return api({ action: 'all' }); });
+      }
+      return j;
+    }).then(function (j) {
       applyRows(j.rows || []);
       saveLocalRows(j.rows || []); // offline copy for reading
       store.setStatus('saved');
