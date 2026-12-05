@@ -363,12 +363,43 @@
     const nq = SP.norm(q);
     const res = songsList().filter(s => (SP.norm(s.title) + ' ' + (s.ccli || '') + ' ' + SP.norm(s.authors || '')).indexOf(nq) >= 0).slice(0, 12);
     const set = curSet();
+    const have = new Set(songsList().map(s => s.ccli).filter(Boolean));
+    const bank = bankSongs.filter(b => !have.has(b.ccli) && (SP.norm(b.title) + ' ' + SP.norm(b.alt) + ' ' + b.ccli).indexOf(nq) >= 0).slice(0, 8);
     box.innerHTML = res.map(s => {
       const st = SP.songStats(s.id, setsList().filter(x => x.id !== set.id), set.date);
       return `<div class="sp-res" data-act="addsong" data-id="${s.id}"><b>${esc(s.title)}</b>
         <small>${esc([s.authors, s.ccli ? 'CCLI ' + s.ccli : 'No CCLI', s.key ? 'Key ' + s.key : '', st.last ? 'Last ' + D.short(st.last) : 'Never played', st.c4 ? st.c4 + ' of last 4 wks' : ''].filter(Boolean).join(' · '))}</small></div>`;
-    }).join('') + `<div class="sp-res" data-act="newsong" data-title="${esc(q)}"><b>+ Add "${esc(q)}" to the library</b><small>Enter key, BPM, CCLI and authors once</small></div>`;
+    }).join('') + bank.map(b => `<div class="sp-res" data-act="addbank" data-ccli="${esc(b.ccli)}"><b>${esc(b.title)}</b>
+        <small>${esc(['Song Bank', 'CCLI ' + b.ccli, b.key ? 'Key ' + b.key : '', b.bpm ? b.bpm + ' BPM' : ''].filter(Boolean).join(' · '))}</small></div>`).join('')
+      + `<div class="sp-res" data-act="newsong" data-title="${esc(q)}"><b>+ Add "${esc(q)}" to the library</b><small>Not in the Song Bank? Enter it once</small></div>`;
     box.hidden = false;
+  }
+
+  // Song Bank (the Google Sheet behind song-bank.html), read once per visit
+  let bankSongs = [];
+  function loadSongBank() {
+    fetch(SONG_BANK).then(r => r.text()).then(text => {
+      bankSongs = parseCSV(text).map(r => ({
+        title: (r[0] || '').trim(), alt: (r[1] || '').trim(), ccli: (r[2] || '').replace(/\D/g, ''),
+        bpm: (r[4] || '').replace(/[^\d.]/g, ''), key: /^[A-G]/.test((r[5] || '').trim()) ? r[5].trim() : ''
+      })).filter(b => b.title && b.ccli && b.ccli !== SP.LICENCE);
+      // Keep the library in step with the Song Bank: add new songs, fill in missing key and BPM
+      const writes = [];
+      bankSongs.forEach(b => {
+        const id = 'c' + b.ccli, ex = data().songs[id];
+        if (!ex) writes.push(['songs', { id, title: b.title, authors: '', ccli: b.ccli, key: b.key, bpm: b.bpm, time: '', notes: '', presenterNote: '', songBank: true }]);
+        else if ((!ex.bpm && b.bpm) || (!ex.key && b.key) || !ex.songBank) {
+          writes.push(['songs', Object.assign({}, ex, { bpm: ex.bpm || b.bpm, key: ex.key || b.key, songBank: true })]);
+        }
+      });
+      if (writes.length && store.status !== 'passcode' && store.status !== 'offline') { store.putMany(writes); if (S.view === 'songs') render(); }
+    }).catch(() => { /* search still works on the library */ });
+  }
+  function addFromBank(ccli) {
+    const b = bankSongs.filter(x => x.ccli === ccli)[0]; if (!b) return;
+    const id = 'c' + ccli;
+    if (!data().songs[id]) store.put('songs', { id, title: b.title, authors: '', ccli, key: b.key, bpm: b.bpm, time: '', notes: '', presenterNote: '' });
+    addSongToSet(id);
   }
 
   function addSongToSet(id, markNew) {
@@ -475,7 +506,7 @@
 
     html += `<div class="sp-card" style="margin-bottom:14px"><h3>Song library <span class="sp-row">
         <button class="sp-btn sm" data-act="newsong" data-title="">Add song</button>
-        <button class="sp-btn sm" data-act="songbank">Sync from Song Bank</button></span></h3>
+</span></h3>
       <input class="sp-in" data-in="libq" value="${esc(S.libQ)}" placeholder="Search ${songsList().length} songs" style="margin-bottom:10px">
       <div class="sp-table-wrap"><table class="sp-table"><thead><tr>
         <th>Song</th><th>CCLI</th><th>Key</th><th>BPM</th><th class="hide-sm">Time</th><th>Last played</th><th>4 / 8 / 12 wks</th><th class="hide-sm">Led by</th><th class="hide-sm">Keys used</th></tr></thead><tbody>
@@ -917,6 +948,7 @@
     },
     rm: a => { const set = curSet(); set.items.splice(+a.dataset.i, 1); saveSet(set); render(); },
     addsong: a => addSongToSet(a.dataset.id, a.dataset.new === '1'),
+    addbank: a => addFromBank(a.dataset.ccli),
     newsong: a => { S.pendingAdd = S.view === 'build'; songModal(null, a.dataset.title); },
     editsong: a => songModal(a.dataset.id),
     savesong: () => saveSongFromModal(),
@@ -1155,7 +1187,7 @@
   function start() {
     renderStatus();
     if (store.mode === 'shared' && !store.pass()) { passGate(); return; }
-    store.load().then(render, err => {
+    store.load().then(() => { render(); loadSongBank(); }, err => {
       render();
       if (store.status === 'passcode') passGate();
     });
