@@ -257,7 +257,7 @@
           <div class="sp-num">${num}</div>
           <div style="flex:1;min-width:0">
             <div class="sp-song-title">${esc(song.title || it.title || '?')}</div>
-            <div class="sp-song-sub">${esc([song.authors, song.ccli ? 'CCLI ' + song.ccli : 'No CCLI', song.bpm ? song.bpm + ' BPM' : '', song.time].filter(Boolean).join(' · '))}</div>
+            <div class="sp-song-sub">${esc([song.authors, song.ccli ? 'CCLI ' + song.ccli : 'No CCLI', song.bpm ? song.bpm + ' BPM' : '', song.mins ? song.mins + ' mins' : '', song.time].filter(Boolean).join(' · '))}</div>
           </div>
           <div class="sp-move">
             <button class="sp-btn icon sm" data-act="mv" data-i="${idx}" data-d="-1" aria-label="Move up">↑</button>
@@ -578,7 +578,8 @@
         <div class="sp-field" style="grid-column:1/-1"><label>Title</label><input class="sp-in" id="m-title" value="${esc(s.title)}"></div>
         <div class="sp-field"><label>CCLI number</label><input class="sp-in" id="m-ccli" inputmode="numeric" value="${esc(s.ccli)}" placeholder="blank if none"></div>
         <div class="sp-field"><label>Key</label><input class="sp-in" id="m-key" value="${esc(s.key)}"></div>
-        <div class="sp-field"><label>BPM</label><input class="sp-in" id="m-bpm" inputmode="numeric" value="${esc(s.bpm)}"></div>`;
+        <div class="sp-field"><label>BPM</label><input class="sp-in" id="m-bpm" inputmode="numeric" value="${esc(s.bpm)}"></div>
+        <div class="sp-field"><label>Usual length (mins)</label><input class="sp-in" id="m-mins" inputmode="numeric" value="${esc(s.mins || '')}" placeholder="5"></div>`;
     const more = `<div class="sp-fields">
         <div class="sp-field" style="grid-column:1/-1"><label>Songwriters</label><input class="sp-in" id="m-authors" value="${esc(s.authors)}"></div>
         <div class="sp-field"><label>Time signature</label><input class="sp-in" id="m-time" value="${esc(s.time)}" placeholder="4/4"></div>
@@ -616,7 +617,7 @@
     if (!id) {
       const first = s.title ? document.getElementById('m-ccli') : document.getElementById('m-title');
       if (first) first.focus();
-      ['m-title', 'm-ccli', 'm-key', 'm-bpm'].forEach(k => document.getElementById(k).addEventListener('keydown', e => {
+      ['m-title', 'm-ccli', 'm-key', 'm-bpm', 'm-mins'].forEach(k => document.getElementById(k).addEventListener('keydown', e => {
         if (e.key === 'Enter') { e.preventDefault(); saveSongFromModal(); }
       }));
     }
@@ -641,7 +642,7 @@
     const id = SP.songId(ccli, title);
     if (id !== origId && data().songs[id]) { alert('That song is already in the library.'); return; }
     const song = Object.assign({}, old, {
-      id, title, authors: $('#m-authors').value.trim(), ccli, key: $('#m-key').value.trim(), bpm: $('#m-bpm').value.trim(),
+      id, title, authors: $('#m-authors').value.trim(), ccli, key: $('#m-key').value.trim(), bpm: $('#m-bpm').value.trim(), mins: $('#m-mins').value.replace(/[^\d.]/g, ''),
       time: $('#m-time').value.trim(), presenterNote: $('#m-pres').value.trim(), notes: $('#m-notes').value.trim()
     });
     if ($('#m-cp')) song.chordpro = $('#m-cp').value;
